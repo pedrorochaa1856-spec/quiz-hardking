@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz Hardking</title>
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--fundo:#fff;--tinta:#1a1a1a;--botao:#fff;--erro:#b00020;--certo:#0f6b3f}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--fundo);color:var(--tinta);font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center;text-align:center}
+main{width:100%;max-width:480px;padding:24px 16px}
+h1{font-size:2rem;line-height:1.15}
+h2{font-size:1.6rem;min-height:3.8em;display:flex;align-items:center;justify-content:center}
+#opcoes{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+button{font:inherit;font-size:1.15rem;font-weight:bold;padding:18px 8px;background:var(--botao);color:var(--tinta);border:3px solid var(--tinta);border-radius:14px;box-shadow:0 5px 0 var(--tinta);cursor:pointer;transition:transform .15s}
+button:active{transform:translateY(4px)}
+.largo{grid-column:1/-1}
+#aviso{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:2.4rem;font-weight:bold;padding:24px;background:var(--fundo);z-index:2}
+#numero{position:fixed;top:10px;left:14px;font-size:3rem;font-weight:bold}
+#vidas{position:fixed;bottom:14px;left:14px;font-size:1.6rem}
+#pular{position:fixed;bottom:12px;right:12px;padding:10px 16px}
+#bomba{font-size:1.8rem;font-weight:bold;min-height:1.4em;color:var(--erro)}
+main{padding-top:70px;padding-bottom:90px}
+button{border-radius:0;background:#ffc83d;border-color:#1a1a1a}
+h2 .logo{display:block;font-family:"Permanent Marker",cursive;font-size:3.4rem;line-height:1.05;letter-spacing:2px;text-transform:uppercase}
+.logo small{display:block;font-size:3.6rem}
+.logo b{display:block;color:#0b7a75;text-shadow:3px 3px 0 #1a1a1a}
+body{font-family:"Gochi Hand","Comic Sans MS",cursive;font-size:1.2rem}
+button{font-size:1.45rem;font-weight:400}
+h1,h2,#numero,#aviso,h2 .logo,#bomba{font-family:"Permanent Marker","Comic Sans MS",cursive;font-weight:400;letter-spacing:1px}
+h1,h2,#pergunta{color:#6a22c9}
+#numero{color:#e8590c}
+#placar{color:#0b7a75}
+button{background:#7b2fd6;color:#fff;border-radius:3px 7px 2px 8px;transform:rotate(-1.5deg)}
+#opcoes button:nth-child(even){transform:rotate(1.5deg)}
+h2 .logo b{color:#e8590c}
+#palavra{color:inherit}
+@keyframes cair{60%{transform:translateY(100vh) rotate(90deg)}}
+@keyframes tremer{25%{transform:translate(8px,-6px)}50%{transform:translate(-8px,4px)}75%{transform:translate(6px,8px)}}
+.cai{animation:cair 2s}
+.treme{animation:tremer .2s infinite}
+.vira{transform:rotate(180deg);transition:transform .8s}
+body{overflow-x:hidden}
+@keyframes girar{to{transform:rotate(360deg)}}
+@keyframes encolher{to{transform:scale(.2)}}
+@keyframes crescer{to{transform:scale(1.9)}}
+@keyframes apagar{40%,60%{opacity:.04}}
+@keyframes despencar{to{transform:translateY(100vh) rotate(60deg)}}
+.gira button{animation:girar 1.5s linear infinite}
+.encolhe button{animation:encolher 7s forwards}
+.cresce button:first-child{animation:crescer 4s forwards}
+.apaga{animation:apagar 2s infinite}
+.chao button{animation:despencar 1.5s 1.5s forwards}
+#chuva div{position:fixed;background:#fff;border:3px solid #6a22c9;border-radius:12px;padding:10px 14px;font-size:1.3rem;white-space:nowrap;z-index:1;animation:pingo .5s ease-in}
+@keyframes pingo{from{transform:translateY(-100vh)}}
+</style>
+</head>
+<body>
+<div id="numero"></div>
+<main>
+  <p id="placar"></p>
+  <div id="bomba"></div>
+  <h2 id="pergunta"></h2>
+  <div id="opcoes"></div>
+</main>
+<div id="vidas"></div>
+<button id="pular"></button>
+<div id="chuva"></div>
+<div id="aviso" role="alert"></div>
+
+<script>
+// p = pergunta, o = opções, c = certa | esperar = segundos parado
+// bomba = segundos até explodir | alvo = "palavra" ou "numero" | fugir = botões fogem
+const perguntas = [
+  {p:"Toque no Sol. O de verdade.", o:["Sol","SoI","S0l","Sal"], c:"Sol", truque:"troca"},
+  {p:"O Pop mandou 47 mensagens. E agora?", o:["Responder","Silenciar","Sair do grupo","Fingir que dormiu"], c:"Responder", truque:"chuva"},
+  {p:"Qual era a pergunta mesmo?", o:["2 + 2","Seu nome","O William também não sabe","A anterior"], c:"O William também não sabe", bomba:10, truque:"amnesia"},
+  {p:"Não diga “lá ele”. Só aperte OK.", o:["OK","Lá ele","Ele lá","Eita"], c:"OK", truque:"vira"},
+  {p:"Não irrite o café.", o:["Café ☕"], esperar:6},
+  {p:"Mãe, posso?", o:["Sawa","Rudolf","Pop","Pergunta pro seu pai"], c:"Sawa", truque:"expulsa"},
+  {p:"Rápido! Quem paga o lanche?", o:["A vó ricassa","Café","Seek","Cada um o seu"], c:"A vó ricassa", bomba:5, truque:"cai"},
+  {p:"Todo mundo gosta do Seek como…", o:["Amigo","Namorado","Lanche","Despertador"], c:"Amigo", truque:"foge"},
+  {p:"Ache o turista antes que ele suma.", o:["Sol","Pop","Seek","Café"], c:"Sol", truque:"some"},
+  {p:"O Pop quer atenção. Dê atenção.", o:["Pop 🥺","Ignorar","Depois eu vejo","Quem?"], c:"Pop 🥺", truque:"carente"},
+  {p:"Quem é o mais esquecido?", o:["William","Sawa","Rudolf","Genesis"], c:"William", truque:"seta"},
+  {p:"Toque no mais “lá ele”.", o:["Genesis","Seek","Sol","Pop"], c:"Genesis", truque:"vira"},
+  {p:"Pegue a herança da vó Rudolf.", o:["💰 Herança","Um abraço","Um boleto","Nada"], c:"💰 Herança", truque:"segura"},
+  {p:"Calma! Escolha quem está mais irritado.", o:["Café","Sawa","Seek","William"], c:"Café", truque:"treme"},
+  {p:"Quem é o membro mais resenhudo e foda?", o:["Sol","Pop","William","Genesis","Seek","Café","Sawa","Rudolf","King"], c:"King", fugir:true}
+];
+
+const $ = id => document.getElementById(id);
+let atual = 0, vidas = 3, pulos = 1, relogio, atraso, quadro, travado = false;
+
+function botao(texto, acao){
+  const b = document.createElement("button");
+  b.textContent = texto;
+  b.onclick = () => { if(!travado) acao(b); };
+  $("opcoes").appendChild(b);
+  return b;
+}
+
+function tela(titulo, texto){
+  clearInterval(relogio);
+  clearTimeout(atraso);
+  cancelAnimationFrame(quadro);
+  $("opcoes").className = "";
+  $("chuva").innerHTML = "";
+  $("pergunta").innerHTML = titulo;
+  $("placar").textContent = texto;
+  $("opcoes").innerHTML = "";
+  ["numero","vidas","bomba"].forEach(id => $(id).textContent = "");
+  $("pular").hidden = true;
+  $("numero").onclick = null;
+}
+
+function capa(){
+  tela('<span class="logo"><small>👑</small>Quiz <b>Hardking</b></span>', "3 vidas, 1 pulo e nenhuma piedade.");
+  botao("Jogar", () => { atual = 0; vidas = 3; pulos = 1; mostrar(); }).className = "largo";
+  botao("Como jogar", () => {
+    tela("Como jogar", "Errou, perde uma vida. Bomba zerada é game over. Você tem 1 pulo. Desconfie de tudo.");
+    botao("Voltar", capa).className = "largo";
+  }).className = "largo";
+}
+
+function mostrar(){
+  const q = perguntas[atual];
+  tela(q.p, "");
+  $("numero").textContent = atual + 1;
+  $("vidas").textContent = "❤️".repeat(vidas);
+  $("pular").hidden = !pulos || q.fugir;
+  $("pular").textContent = "Pular ⏭";
+
+  const opcoes = [...q.o];
+  for(let i = opcoes.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [opcoes[i], opcoes[j]] = [opcoes[j], opcoes[i]];
+  }
+  opcoes.forEach((op, i) => {
+    let fugiu = false, toques = 0;
+    const b = botao(op, () => {
+      if(op === q.c){
+        if(q.truque === "seta") return errar("❌ ERROU! Será?");
+        // pegadinhas: o botão certo nem sempre obedece de primeira
+        if(q.truque === "carente" && ++toques < 8){ b.textContent = "Mais atenção " + "🥺".repeat(toques); return; }
+        if(q.truque === "cai" && !toques++){ b.classList.add("cai"); return; }
+        if(q.truque === "foge" && toques++ < 5){
+          // foge pra qualquer canto da tela, até perto da pergunta
+          const r = b.getBoundingClientRect();
+          const x = 10 + Math.random() * (innerWidth - r.width - 20);
+          const y = toques % 2 ? $("pergunta").getBoundingClientRect().top - r.height
+                               : 60 + Math.random() * (innerHeight - r.height - 140);
+          b.x = (b.x || 0) + x - r.left;
+          b.y = (b.y || 0) + y - r.top;
+          b.style.position = "relative";
+          b.style.zIndex = 1;
+          b.style.transform = `translate(${b.x}px, ${b.y}px)`;
+          return;
+        }
+        if(q.truque === "expulsa") return expulsar(b);
+        if(q.truque === "segura") return disputa();
+        return acertar();
+      }
+      if(q.fugir && !fugiu){
+        fugiu = true;
+        b.style.transform = `translate(${Math.random()*60-30}px, ${Math.random()*60-30}px) rotate(${Math.random()*30-15}deg)`;
+        return;
+      }
+      errar(q.esperar ? "😡 O café se irritou!" : "❌ ERROU!");
+    });
+    if(opcoes.length % 2 && i === opcoes.length - 1) b.className = "largo";
+  });
+
+  const todos = [...$("opcoes").children];
+  if(["treme","gira","encolhe","cresce","apaga","chao"].includes(q.truque)) $("opcoes").className = q.truque;
+  if(q.truque === "seta"){
+    const alvo = todos.find(b => b.textContent === q.c);
+    const r = alvo.getBoundingClientRect();
+    const seta = document.createElement("span");
+    seta.textContent = "⬇️";
+    seta.style.cssText = `position:absolute;z-index:1;font-size:3rem;line-height:1;cursor:pointer;left:${r.left + r.width/2 - 24 + scrollX}px;top:${r.top - 50 + scrollY}px`;
+    seta.onclick = () => {
+      if(travado) return;
+      travado = true;
+      // a seta "clica" na resposta certa
+      seta.animate([{transform:"none"},{transform:`translateY(${r.height/2 + 10}px)`},{transform:"none"}], {duration:600})
+        .onfinish = () => { travado = false; acertar(); };
+    };
+    $("chuva").appendChild(seta);
+  }
+  if(q.truque === "amnesia"){
+    const falas = ["Era sobre o quê mesmo?", "Peraí… esqueci.", "Quem sou eu?", q.p];
+    let n = 0;
+    const falar = () => {
+      $("pergunta").textContent = falas[n++ % falas.length];
+      atraso = setTimeout(falar, 1600);
+    };
+    atraso = setTimeout(falar, 1600);
+  }
+  if(q.truque === "chuva"){
+    const msgs = ["oi?", "tá aí?", "me responde 🥺", "sumiu?", "?????", "cadê você?", "vai me ignorar?"];
+    let n = 0;
+    const pingar = () => {
+      const m = document.createElement("div");
+      m.textContent = msgs[n % msgs.length];
+      // enche a tela de baixo pra cima, em 3 colunas
+      m.style.left = (n % 3) * 32 + Math.random() * 6 + "vw";
+      m.style.bottom = Math.floor(n / 3) * 6.5 + Math.random() * 3 + "vh";
+      $("chuva").appendChild(m);
+      atraso = setTimeout(++n < 47 ? pingar : acertar, n < 47 ? 100 : 900);
+    };
+    atraso = setTimeout(pingar, 1200);
+  }
+  if(q.truque === "troca"){
+    const mexer = () => {
+      $("opcoes").appendChild($("opcoes").firstChild);
+      atraso = setTimeout(mexer, 900);
+    };
+    atraso = setTimeout(mexer, 900);
+  }
+  if(["some","esquece","vira"].includes(q.truque)) atraso = setTimeout(() => {
+    if(q.truque === "vira") $("opcoes").className = "vira";
+    else todos.forEach(b => {
+      if(q.truque === "esquece") b.textContent = "???";
+      else if(b.textContent === q.c) b.style.opacity = 0; // invisível, mas ainda clicável
+    });
+  }, 1500);
+
+  if(q.alvo) $(q.alvo).onclick = () => { if(!travado) acertar(); };
+
+  if(q.bomba || q.esperar){
+    let t = q.bomba || q.esperar;
+    const pintar = () => { if(q.bomba) $("bomba").textContent = "💣 " + t; };
+    pintar();
+    relogio = setInterval(() => {
+      t--; pintar();
+      if(t > 0) return;
+      if(q.esperar) return acertar();
+      vidas = 1; errar("💥 BOOM!"); // a bomba acaba com o jogo
+    }, 1000);
+  }
+}
+
+// a resposta vai até a pergunta e joga ela pra fora da tela
+function expulsar(b){
+  travado = true;
+  const p = $("pergunta");
+  const sobe = p.getBoundingClientRect().bottom - b.getBoundingClientRect().top;
+  b.style.position = "relative";
+  b.animate([{transform:"none"},{transform:`translateY(${sobe}px)`, offset:.5},{transform:`translate(120vw,${sobe - 200}px) rotate(40deg)`}], {duration:1300, fill:"forwards"});
+  p.animate([{transform:"none"},{transform:"none", offset:.5},{transform:"translate(120vw,-250px) rotate(400deg)"}], {duration:1300})
+   .onfinish = () => { travado = false; acertar(); };
+}
+
+// segure a herança por 10 segundos sem deixar o personagem levar pra fora da tela
+function disputa(){
+  $("opcoes").innerHTML = "";
+  $("pergunta").textContent = "Segure a herança por 10 segundos!";
+  const criar = (texto, tamanho) => {
+    const e = document.createElement("span");
+    e.textContent = texto;
+    e.style.cssText = `position:fixed;left:0;top:0;z-index:1;font-size:${tamanho}px;line-height:1;touch-action:none;user-select:none;-webkit-user-select:none`;
+    $("chuva").appendChild(e);
+    return e;
+  };
+  const saco = criar("💰", 76), ladrao = criar("🦹", 68);
+  let sx = innerWidth/2, sy = innerHeight*.6, lx = -40, ly = sy;
+  let segurando = false, comecou = false, dedo, tempo = 10, antes;
+  const por = (e, x, y) => e.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+  saco.onpointerdown = ev => { segurando = comecou = true; dedo = ev; saco.setPointerCapture(ev.pointerId); };
+  saco.onpointermove = ev => {
+    if(!segurando) return;
+    sx += ev.clientX - dedo.clientX;
+    sy = Math.min(Math.max(sy + ev.clientY - dedo.clientY, 40), innerHeight - 40);
+    dedo = ev;
+  };
+  saco.onpointerup = saco.onpointercancel = () => segurando = false;
+  const passo = agora => {
+    const dt = Math.min((agora - (antes || agora)) / 1000, .05);
+    antes = agora;
+    if(comecou){
+      const dx = sx - lx, dy = sy - ly, d = Math.hypot(dx, dy);
+      if(d > 45){ // correndo atrás
+        lx += dx/d * 150 * dt;
+        ly += dy/d * 150 * dt;
+      } else { // agarrou: puxa pro lado mais perto
+        const puxao = (sx < innerWidth/2 ? -1 : 1) * (segurando ? 90 : 220) * dt;
+        sx += puxao;
+        lx += puxao;
+      }
+      if(segurando) tempo -= dt;
+    }
+    $("bomba").textContent = "⏱ " + Math.ceil(tempo);
+    por(saco, sx, sy);
+    por(ladrao, lx, ly);
+    if(sx < 0 || sx > innerWidth) return errar("💸 Levaram a herança!");
+    if(tempo <= 0) return acertar();
+    quadro = requestAnimationFrame(passo);
+  };
+  quadro = requestAnimationFrame(passo);
+}
+
+$("pular").onclick = () => { if(!travado){ pulos--; acertar(); } };
+
+function aviso(texto, cor, depois){
+  clearInterval(relogio);
+  clearTimeout(atraso);
+  cancelAnimationFrame(quadro);
+  travado = true;
+  const a = $("aviso");
+  a.textContent = texto;
+  a.style.color = `var(${cor})`;
+  a.style.display = "flex";
+  setTimeout(() => { a.style.display = "none"; travado = false; depois(); }, 1200);
+}
+
+function acertar(){
+  aviso("✅ Boa!", "--certo", () => { atual++; atual < perguntas.length ? mostrar() : vitoria(); });
+}
+
+function errar(texto){
+  aviso(texto, "--erro", () => { vidas--; vidas > 0 ? mostrar() : fim(); });
+}
+
+function fim(){
+  tela("GAME OVER", `Você parou na pergunta ${atual + 1}.`);
+  botao("Começar do zero", capa).className = "largo";
+}
+
+function vitoria(){
+  tela("👑 Você zerou! O King aprova.", "Manda print no grupo!");
+  botao("Jogar de novo", capa).className = "largo";
+}
+
+capa();
+</script>
+</body>
+</html>
