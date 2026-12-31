@@ -73,7 +73,7 @@ body{overflow-x:hidden}
 // p = pergunta, o = opções, c = certa | esperar = segundos parado
 // bomba = segundos até explodir | alvo = "palavra" ou "numero" | fugir = botões fogem
 const perguntas = [
-  {p:"Toque no Sol. O de verdade.", o:["Sol","SoI","S0l","Sal"], c:"Sol", truque:"troca"},
+  {p:"O Sol sumiu de novo. Cadê ele?", o:["Viajou","Tá dormindo","Sol","Foi ver a Lua"], c:null, truque:"nuvem"},
   {p:"O Pop mandou 47 mensagens. E agora?", o:["Responder","Silenciar","Sair do grupo","Fingir que dormiu"], c:"Responder", truque:"chuva"},
   {p:"Qual era a pergunta mesmo?", o:["2 + 2","Seu nome","O William também não sabe","A anterior"], c:"O William também não sabe", bomba:10, truque:"amnesia"},
   {p:"Não diga “lá ele”. Só aperte OK.", o:["OK","Lá ele","Ele lá","Eita"], c:"OK", truque:"vira"},
@@ -174,6 +174,26 @@ function mostrar(){
 
   const todos = [...$("opcoes").children];
   if(["treme","gira","encolhe","cresce","apaga","chao"].includes(q.truque)) $("opcoes").className = q.truque;
+  if(q.truque === "nuvem"){
+    // o Sol está atrás da nuvem: arraste a nuvem e toque nele
+    const ceu = document.createElement("div");
+    ceu.className = "largo";
+    ceu.style.cssText = "position:relative;height:120px;font-size:80px;line-height:120px";
+    ceu.innerHTML = '<span style="position:absolute;inset:0;cursor:pointer;font-size:64px">☀️</span><span style="position:absolute;left:0;right:0;margin:auto;width:130px;font-size:110px;touch-action:none;user-select:none;-webkit-user-select:none">☁️</span>';
+    const [sol, nuvem] = ceu.children;
+    let x = 0, y = 0, dedo;
+    nuvem.onpointerdown = ev => { dedo = ev; nuvem.setPointerCapture(ev.pointerId); };
+    nuvem.onpointermove = ev => {
+      if(!dedo) return;
+      x += ev.clientX - dedo.clientX;
+      y += ev.clientY - dedo.clientY;
+      dedo = ev;
+      nuvem.style.transform = `translate(${x}px,${y}px)`;
+    };
+    nuvem.onpointerup = nuvem.onpointercancel = () => dedo = null;
+    sol.onclick = () => { if(!travado) acertar(); };
+    $("opcoes").prepend(ceu);
+  }
   if(q.truque === "seta"){
     const alvo = todos.find(b => b.textContent === q.c);
     const r = alvo.getBoundingClientRect();
